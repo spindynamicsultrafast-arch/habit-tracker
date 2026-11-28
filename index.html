@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11161d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<title>습관</title>
+<style>
+/* tokens: same vocabulary as IPO share calendar.html */
+:root {
+  --bg: #f5f7fa; --surface: #ffffff; --line: #dde3ea; --fg: #17202b; --muted: #5b6878; --accent: #1f4fd1;
+  --good: #0f7a4a; --good-soft: #dcf3e7; --warn: #b4232c; --warn-soft: #fbe5e6; --mid: #8a5a00; --weekend: #eef1f5;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #11161d; --surface: #19212b; --line: #2b3542; --fg: #e8edf3; --muted: #9aa7b6; --accent: #8fb0ff;
+  --good: #6fd9a3; --good-soft: #163a2a; --warn: #ff8f96; --warn-soft: #44201f; --mid: #f2c56b; --weekend: #151b23;
+  color-scheme: dark;
+} }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+.wrap { max-width: 640px; margin: 0 auto; padding-block: 24px 48px; display: grid; gap: 18px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2 { margin: 0; }
+h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; font-weight: 700; }
+.sub { color: var(--muted); font-size: 0.95rem; margin: 2px 0 0; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; align-items: flex-end; gap: 12px; }
+header > div { flex: 1; }
+.addbtn { background: var(--fg); color: var(--bg); border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 700; }
+
+.tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; border-bottom: 2.5px solid transparent; margin-bottom: -1px; padding: 4px 0 6px; font-size: 1.1rem; font-weight: 700; color: var(--muted); }
+.tab[aria-selected="true"] { color: var(--fg); border-color: var(--fg); }
+
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nav > button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 2px 16px; font-size: 1.2rem; }
+.nav > button:disabled { opacity: 0.3; cursor: default; }
+.mid { position: relative; }  /* title stays centered; ↺ floats to its right */
+.now { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 6px; white-space: nowrap;
+  background: none; border: 0; font-size: 0.85rem; padding: 2px 4px; color: var(--muted); }
+
+.list { display: grid; gap: 10px; }
+.empty { color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 16px; }
+
+/* day: one card per habit */
+.todo { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; text-align: left; width: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; user-select: none; -webkit-touch-callout: none; }
+.check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: var(--surface); font-weight: 700; font-size: 0.9rem; }
+.todo.on .check { background: var(--good); border-color: var(--good); }
+.todo.on .check::after { content: '✓'; }
+.todo.on .what b { color: var(--muted); text-decoration: line-through; }
+.what { min-width: 0; }
+.what b { display: block; font-size: 1.2rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what small { display: block; font-size: 0.9rem; color: var(--muted); }
+.todo.late .what small { color: var(--warn); font-weight: 600; }
+.streak { font-size: 0.95rem; color: var(--muted); white-space: nowrap; }
+
+/* week: one table card */
+.wk { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.wrow { display: grid; grid-template-columns: minmax(4.5em, 1fr) repeat(7, minmax(0, 38px)) 2.2em; gap: 4px; align-items: center; padding: 4px 0; }
+.wrow + .wrow { border-top: 1px solid var(--line); }
+.whead { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.3; }
+.whead .today { color: var(--accent); font-weight: 700; }
+.sun { color: var(--warn); }
+.nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: none; -webkit-touch-callout: none; }
+.nm small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.cell { width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: var(--weekend); font-size: 0.8rem; color: var(--muted); font-family: var(--font-num); }
+.cell.on { background: var(--good); color: var(--surface); font-weight: 700; }
+.cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cell:disabled { opacity: 0.35; cursor: default; }
+.cnt { text-align: right; font-size: 0.9rem; color: var(--muted); }
+
+/* month: one calendar card per habit */
+.mcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.mtitle { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rate { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.rate b { color: var(--good); font-size: 1.05rem; }
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mgrid .dow { text-align: center; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+.tools { display: flex; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; }
+.tools button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; color: var(--muted); }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+/* add/edit: centered dialog, bottom sheet on phones */
+dialog { background: var(--surface); color: var(--fg); border: 1.5px solid var(--fg); border-radius: 14px; padding: 16px; width: min(380px, 90vw); }
+dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog form { display: grid; gap: 12px; }
+dialog label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+dialog input, dialog select { font: inherit; font-size: 1.05rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.cell.skip, .todo.skip .check { background: none; border: 1.5px dashed var(--muted); }
+.todo.skip .check::after { content: '–'; color: var(--muted); }
+.todo.skip .what b { color: var(--muted); }
+.streak { text-align: right; }
+.streak small { display: block; font-size: 0.78rem; }
+.cnt.met { color: var(--good); font-weight: 700; }
+.btns { display: flex; flex-direction: row-reverse; gap: 8px; }  /* 저장 first in DOM so Enter = 저장 */
+.btns button { border: 1px solid var(--line); background: none; border-radius: 8px; padding: 8px 14px; }
+.btns .ok { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.btns .del { color: var(--warn); margin-right: auto; }
+/* routine groups */
+.slot { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; margin-top: 6px; }
+.slot small { color: var(--muted); font-weight: 500; font-size: 0.9rem; }
+
+/* layout: habits + to-do side by side on wide screens, tab on phones */
+.split, .pane { display: grid; gap: 18px; align-content: start; min-width: 0; }
+@media (max-width: 959px) {
+  body.todo-mode #habitBody, body:not(.todo-mode) #todoPane { display: none; }
+  #todoPane > h2 { display: none; }
+}
+@media (min-width: 960px) {
+  .wrap { max-width: 1080px; }
+  .split { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; gap: 28px; }
+  .tab[data-v="todo"] { display: none; }
+  #todoPane { position: sticky; top: 16px; }
+}
+
+/* to-do: Eisenhower 2x2, stacked when narrow (container query: side pane is narrow even on wide screens) */
+.tform { display: grid; gap: 6px; }
+.tform input[type=text] { min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.trow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tog, .due { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 6px 10px; color: var(--muted); cursor: pointer; white-space: nowrap; font-size: 0.95rem; }
+.tog:has(input:checked) { color: var(--fg); border-color: var(--fg); font-weight: 700; }
+.tog input { display: none; }
+.due input { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; }
+.tform button { margin-left: auto; background: var(--fg); color: var(--bg); border: 1px solid var(--fg); border-radius: 8px; padding: 6px 14px; font-weight: 700; }
+.tlist { display: grid; gap: 12px; }
+/* matrix: columns = 급함 | 안 급함, rows = 중요 | 안 중요 */
+.matrix { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.ax, .ay { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-align: center; }
+.ay { writing-mode: vertical-rl; text-orientation: upright; align-self: center; letter-spacing: 0.1em; }
+.quad { display: grid; gap: 5px; align-content: start; min-height: 128px; padding: 8px; border-radius: 12px;
+  background: color-mix(in srgb, var(--qc) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--qc) 40%, var(--line)); }
+.q1 { --qc: var(--warn); } .q2 { --qc: var(--good); } .q3 { --qc: var(--mid); } .q4 { --qc: var(--line); }
+.qhead { display: flex; align-items: baseline; gap: 6px; font-size: 0.9rem; }
+.qhead b { color: var(--qc); }
+.q4 .qhead b { color: var(--muted); }
+.qhead small, .qhead .cnt { color: var(--muted); font-size: 0.85rem; }
+.qhead .cnt { margin-left: auto; }
+.qempty { margin: 0; color: var(--muted); font-size: 0.85rem; opacity: 0.7; }
+.top { background: var(--good-soft); border: 1.5px solid var(--good); border-radius: 12px; padding: 10px; display: grid; gap: 6px; }
+.top .lbl { font-size: 0.85rem; color: var(--good); font-weight: 700; padding-left: 4px; }
+.task { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; user-select: none; -webkit-touch-callout: none; }
+.task .tx { min-width: 0; overflow-wrap: anywhere; }
+.task .tx small { display: block; font-size: 0.8rem; color: var(--muted); }
+.task .tx small.bad { color: var(--warn); font-weight: 600; }
+.task.imp .tx > span { font-weight: 700; }
+.task.later { opacity: 0.5; }
+.task .icons { display: flex; }
+.quad .task { grid-template-columns: auto minmax(0, 1fr); gap: 2px 6px; padding: 6px; font-size: 0.9rem; align-items: start; }
+.quad .task .check { width: 20px; height: 20px; font-size: 0.75rem; }
+.quad .task .icons { grid-column: 1 / -1; justify-content: flex-end; margin: -2px -2px -4px; }
+.quad .task .ico { font-size: 0.9rem; padding: 0 3px; }
+.quad > button { font-size: 0.8rem; padding: 2px 8px; }
+.task.done .tx > span { text-decoration: line-through; color: var(--muted); }
+.task .check { background: none; padding: 0; }
+.task.done .check { background: var(--good); border-color: var(--good); }
+.task.done .check::after { content: '✓'; }
+.ico { background: none; border: 0; padding: 2px 3px; font-size: 1.05rem; filter: grayscale(1); opacity: 0.3; }
+.ico.on { filter: none; opacity: 1; }
+.ico:disabled { cursor: default; }
+.donebox summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
+.donebox[open] { display: grid; gap: 6px; }
+.donebox > button, .quad > button { justify-self: start; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; color: var(--muted); font-size: 0.9rem; }
+
+@media (max-width: 640px) {
+  html, body { font-size: 15px; }
+  h1 { font-size: 1.4rem; }
+  dialog { width: 100%; max-width: 600px; margin: auto auto 0; border-radius: 16px 16px 0 0; border-width: 1.5px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); animation: sheet-up 0.22s ease-out; }
+  dialog form::before { content: ''; justify-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: -6px 0 2px; }
+}
+@media (prefers-reduced-motion: reduce) { dialog { animation: none !important; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>습관</h1><p class="sub" id="asof"></p></div>
+    <button type="button" class="addbtn" id="addBtn">+ 추가</button>
+  </header>
+
+  <div class="split">
+  <section class="pane">
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" class="tab" role="tab" data-v="day">일간</button>
+      <button type="button" class="tab" role="tab" data-v="week">주간</button>
+      <button type="button" class="tab" role="tab" data-v="month">월간</button>
+      <button type="button" class="tab" role="tab" data-v="todo">할 일</button>
+    </div>
+    <div class="pane" id="habitBody">
+      <div class="nav">
+        <button type="button" id="prev" aria-label="이전">‹</button>
+        <span class="mid"><h2 id="label" aria-live="polite"></h2><button type="button" class="now" id="nowBtn" hidden></button></span>
+        <button type="button" id="next" aria-label="다음">›</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </section>
+
+  <aside class="pane" id="todoPane">
+    <h2>할 일</h2>
+    <form class="tform" id="tForm">
+      <input type="text" id="tText" placeholder="할 일 추가" required autocomplete="off">
+      <div class="trow">
+        <label class="tog"><input type="checkbox" id="tImp">★ 중요</label>
+        <label class="tog"><input type="checkbox" id="tUrg">⏰ 급함</label>
+        <label class="due">마감<input type="date" id="tDue"></label>
+        <button>추가</button>
+      </div>
+    </form>
+    <div class="tlist" id="tList"></div>
+    <p class="hint">★ 중요는 직접 · 급함은 ⏰ 또는 마감 2일 전부터 자동 · 🎯 1순위는 하나만 · 글자를 길게 누르면 수정</p>
+  </aside>
+  </div>
+
+  <div class="tools">
+    <button type="button" id="exp">백업 내보내기</button>
+    <button type="button" onclick="imp.click()">백업 불러오기</button>
+    <input type="file" id="imp" accept=".json" hidden>
+  </div>
+  <p class="hint">습관 탭: 완료 → 건너뜀 → 비움 · 건너뛴 날은 연속 기록을 안 끊음 · 습관 이름을 길게 누르면 수정·삭제</p>
+</div>
+
+<dialog id="dlg"><form method="dialog">
+  <h2 id="dTitle"></h2>
+  <label>이름<input id="dName" required autocomplete="off"></label>
+  <label>루틴<select id="dSlot">
+    <option value="am">🌅 아침</option><option value="pm">☀️ 낮</option><option value="eve">🌙 저녁</option><option value="any">언제든</option>
+  </select></label>
+  <label>할 시간 (선택)<input type="time" id="dTime"></label>
+  <label>빈도<select id="dGoal">
+    <option value="7">매일</option><option value="6">주 6회</option><option value="5">주 5회</option><option value="4">주 4회</option>
+    <option value="3">주 3회</option><option value="2">주 2회</option><option value="1">주 1회</option>
+  </select></label>
+  <div class="btns">
+    <button value="ok" class="ok">저장</button>
+    <button value="cancel" formnovalidate>취소</button>
+    <button value="del" class="del" id="dDel" formnovalidate>삭제</button>
+  </div>
+</form></dialog>
+
+<dialog id="tDlg"><form method="dialog">
+  <h2>할 일 수정</h2>
+  <label>내용<input id="eText" required autocomplete="off"></label>
+  <label>마감 (선택)<input type="date" id="eDue"></label>
+  <div class="btns">
+    <button value="ok" class="ok">저장</button>
+    <button value="cancel" formnovalidate>취소</button>
+    <button value="del" class="del" formnovalidate>삭제</button>
+  </div>
+</form></dialog>
+
+<script>
+const KEY = 'habits', WD = '일월화수목금토';
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = () => localStorage.setItem(KEY, JSON.stringify(habits));
+const ymd = d => d.toLocaleDateString('sv'); // local YYYY-MM-DD
+const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); // 07:32
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+const dlabel = d => `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+
+// day value: "HH:MM" | 1 = done, 'skip' = excused (never breaks a streak), missing = not done
+const isDone = v => !!v && v !== 'skip';
+const goalOf = h => h.goal || 7; // times per week; 7 = daily
+
+// Streaks run per day (daily habits) or per Mon–Sun week (goal < 7).
+// A period is met / skip (excused, neutral) / miss. The current period never counts as a miss.
+// Score = Loop Habit Tracker style exponential smoothing: daily perfect -> ~80% after 30 days.
+// ponytail: weekly score credits every day of a week with done/goal; Loop's implicit-checkmark fill is fancier
+function stats(h, today = today0()) {
+  const goal = goalOf(h), weekly = goal < 7, len = weekly ? 7 : 1, target = weekly ? goal : 1;
+  const keys = Object.keys(h.days).sort();
+  if (!keys.length) return { cur: 0, best: 0, score: 0, weekly };
+  const first = new Date(keys[0] + 'T00:00'), curP = weekly ? monday(today) : today;
+  const status = p => {
+    let done = 0, skip = 0;
+    for (let i = 0; i < len; i++) { const v = h.days[ymd(addDays(p, i))]; if (isDone(v)) done++; else if (v) skip++; }
+    return { s: done >= target ? 'met' : done + skip >= target ? 'skip' : 'miss', done };
+  };
+  const periods = [];
+  for (let p = weekly ? monday(first) : first; p <= curP; p = addDays(p, len)) periods.push([p, status(p)]);
+  const mult = 0.5 ** (Math.sqrt(goal / 7) / 13);
+  let run = 0, best = 0, score = 0;
+  for (const [p, { s, done }] of periods) {
+    const isCur = +p === +curP;
+    if (s === 'met') run++; else if (s === 'miss' && !isCur) run = 0;
+    best = Math.max(best, run);
+    if (s === 'skip' || (isCur && s !== 'met')) continue; // excused or still in progress: score unchanged
+    const x = s === 'met' ? 1 : done / target;
+    for (let i = 0; i < len && addDays(p, i) <= today; i++) score = score * mult + x * (1 - mult);
+  }
+  let cur = 0, i = periods.length - 1;
+  if (periods[i][1].s !== 'met') i--;
+  for (; i >= 0 && periods[i][1].s !== 'miss'; i--) if (periods[i][1].s === 'met') cur++;
+  return { cur, best, score, weekly };
+}
+// habits with a planned time first, earliest first
+// routine slot: explicit, else from planned time, else 'any'
+const SLOTS = { am: '🌅 아침', pm: '☀️ 낮', eve: '🌙 저녁', any: '언제든' }, SK = Object.keys(SLOTS);
+const slotOf = h => h.slot || (!h.time ? 'any' : h.time < '12' ? 'am' : h.time < '18' ? 'pm' : 'eve');
+// by routine (아침→낮→저녁→언제든), then planned time
+const ordered = hs => [...hs].sort((a, b) => SK.indexOf(slotOf(a)) - SK.indexOf(slotOf(b)) || (a.time || '99').localeCompare(b.time || '99'));
+{ const t = new Date(2026, 0, 10), k = i => ymd(addDays(t, -i)), mk = (o, goal) => ({ goal, days: Object.fromEntries(o.map(([i, v]) => [k(i), v ?? 1])) });
+  const eq = (a, b, m) => console.assert(JSON.stringify(a) === JSON.stringify(b), m, a);
+  const cb = (o, g) => { const s = stats(mk(o, g), t); return [s.cur, s.best]; };
+  eq(cb([[1], [2]]), [2, 2], 'daily: run ending yesterday counts');
+  eq(cb([[0], [1], [3]]), [2, 2], 'daily: gap breaks');
+  eq(cb([[1], [2, 'skip'], [3]]), [2, 2], 'daily: skip keeps streak');
+  eq(cb([[1], [5], [6], [7], [8], [9]]), [1, 5], 'daily: best kept');
+  // t = Sat 2026-01-10; weeks start Mon 01-05, 12-29, 12-22
+  eq(cb([[7], [8], [14]], 2), [1, 1], 'weekly: last week met, current in progress, week before missed');
+  eq(cb([[0], [1], [7], [8]], 2), [2, 2], 'weekly: current week met counts');
+  eq(cb([[7], [9, 'skip'], [14], [15]], 2), [1, 1], 'weekly: excused week neither counts nor breaks');
+  const s30 = stats(mk(Array.from({ length: 30 }, (_, i) => [i])), t).score;
+  console.assert(s30 > 0.78 && s30 < 0.82, 'score: 30 perfect days ~80%', s30);
+  console.assert(ymd(monday(new Date(2026, 10, 29))) === '2026-11-23', 'monday: sunday maps back');
+  eq(ordered([{ name: 'a' }, { name: 'b', time: '21:00' }, { name: 'c', time: '07:00' }, { name: 'd', slot: 'am' }]).map(h => h.name).join(''), 'cdba', 'ordered: slot, then timed before untimed');
+  eq(['11:59', '12:00', '17:59', '18:00', ''].map(time => slotOf({ time })), ['am', 'pm', 'pm', 'eve', 'any'], 'slotOf from time');
+  eq(slotOf({ slot: 'eve', time: '07:00' }), 'eve', 'slotOf explicit wins'); }
+
+let habits = load(), view = 'day', off = 0; // off = how many days/weeks/months back
+
+// tap cycles: empty -> done -> skip -> empty. done stores check time when checked on the day itself
+function toggle(h, d) {
+  const k = ymd(d), v = h.days[k];
+  if (!v) h.days[k] = k === ymd(new Date()) ? hm(new Date()) : 1;
+  else if (isDone(v)) h.days[k] = 'skip';
+  else delete h.days[k];
+  save(); render();
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const holdToEdit = (e, h) => hold(e, () => openDlg(h));
+function nameEl(h) {
+  const s = el('span', 'nm', h.name), sub = [h.time, goalOf(h) < 7 && `주 ${goalOf(h)}회`].filter(Boolean).join(' · ');
+  if (sub) s.append(el('small', 'num', sub));
+  return s;
+}
+
+// add/edit sheet. long press a habit name opens it; e.lp swallows the click after release
+let editing = null;
+function openDlg(h) {
+  editing = h;
+  dTitle.textContent = h ? '습관 수정' : '새 습관';
+  dName.value = h?.name || ''; dTime.value = h?.time || ''; dGoal.value = h ? goalOf(h) : 7; dSlot.value = h ? slotOf(h) : 'any';
+  dDel.hidden = !h; dlg.returnValue = ''; dlg.showModal();
+}
+function hold(e, fn) {
+  let t;
+  e.addEventListener('pointerdown', () => { e.lp = false; t = setTimeout(() => { e.lp = true; fn(); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) e.addEventListener(ev, () => clearTimeout(t));
+  e.addEventListener('contextmenu', ev => ev.preventDefault());
+  return e;
+}
+dlg.onclose = () => {
+  const h = editing, v = dlg.returnValue, name = dName.value.trim(), f = { name, time: dTime.value, goal: +dGoal.value, slot: dSlot.value };
+  if (v === 'ok' && name) { if (h) Object.assign(h, f); else habits.push({ ...f, days: {} }); }
+  else if (v === 'del' && confirm(`"${h.name}" 삭제? 기록도 같이 지워짐`)) habits.splice(habits.indexOf(h), 1);
+  else return;
+  save(); render();
+};
+addBtn.onclick = () => view === 'todo' ? tText.focus() : openDlg(null);
+dTime.onchange = () => { if (dTime.value) dSlot.value = slotOf({ time: dTime.value }); };
+
+// ---------- to-do: Eisenhower 2x2. 중요 = manual ★, 급함 = manual ⏰ or due within URGENT_DAYS ----------
+// t.frog marks the single 🎯 1순위 task (field name kept for old data)
+const TKEY = 'todos', URGENT_DAYS = 2, STALE_DAYS = 14;
+const QUADS = [, ['① 지금 하기', '중요 · 급함'], ['② 일정 잡기', '중요 · 안 급함'], ['③ 빨리 끝내기', '안 중요 · 급함'], ['④ 나중에', '둘 다 아님']];
+let todos = JSON.parse(localStorage.getItem(TKEY) || '[]'), doneOpen = false, tEditing = null;
+const saveT = () => localStorage.setItem(TKEY, JSON.stringify(todos));
+const daysTo = (s, today = today0()) => Math.round((new Date(s + 'T00:00') - today) / 864e5);
+const autoUrg = (t, today = today0()) => !!t.due && daysTo(t.due, today) <= URGENT_DAYS; // overdue counts
+const quad = (t, today = today0()) => (t.imp ? 1 : 3) + (t.urg || autoUrg(t, today) ? 0 : 1);
+const dueText = n => n < 0 ? `${-n}일 지남` : n === 0 ? '오늘 마감' : n === 1 ? '내일 마감' : `D-${n}`;
+const isStale = (t, today = today0()) => quad(t, today) === 4 && daysTo(t.touched || t.created || ymd(today), today) <= -STALE_DAYS;
+const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
+const touch = t => t.touched = ymd(new Date());
+{ const T = new Date(2026, 0, 10), same = (a, b, m) => console.assert(JSON.stringify(a) === JSON.stringify(b), m, a);
+  same([{ imp: 1, urg: 1 }, { imp: 1 }, { urg: 1 }, {}].map(t => quad(t, T)), [1, 2, 3, 4], 'quad: manual flags');
+  same([{ imp: 1, due: '2026-01-12' }, { imp: 1, due: '2026-01-13' }, { due: '2026-01-09' }].map(t => quad(t, T)), [1, 2, 3], 'quad: due ≤2 days or overdue = urgent');
+  same([-1, 0, 1, 5].map(dueText), ['1일 지남', '오늘 마감', '내일 마감', 'D-5'], 'dueText');
+  same([{ created: '2025-12-28' }, { created: '2025-12-27' }, { imp: 1, created: '2025-01-01' }].map(t => isStale(t, T)), [false, true, false], 'isStale: only ④, 14+ days'); }
+
+function taskRow(t, later) {
+  const n = t.due ? daysTo(t.due) : null, au = autoUrg(t), q = quad(t);
+  const row = el('div', 'task' + (t.imp ? ' imp' : '') + (t.done ? ' done' : '') + (later ? ' later' : ''));
+  const ck = el('button', 'check'), star = el('button', 'ico' + (t.imp ? ' on' : ''), '★'), clock = el('button', 'ico' + (t.urg || au ? ' on' : ''), '⏰');
+  ck.type = star.type = clock.type = 'button';
+  ck.ariaLabel = t.done ? '완료 취소' : '완료'; star.ariaLabel = '중요'; clock.ariaLabel = au ? '마감 임박이라 자동으로 급함' : '급함';
+  clock.disabled = au;
+  ck.onclick = () => { t.done = !t.done; if (t.done) t.frog = false; touch(t); saveT(); render(); };
+  star.onclick = () => { t.imp = !t.imp; if (!t.imp) t.frog = false; touch(t); saveT(); render(); };
+  clock.onclick = () => { t.urg = !t.urg; touch(t); saveT(); render(); };
+  const tx = hold(el('span', 'tx'), () => openTask(t));
+  tx.append(el('span', '', t.text));
+  if (t.due && !t.done) tx.append(el('small', 'num' + (n <= 0 ? ' bad' : ''), dueText(n)));
+  if (!t.done && isStale(t)) tx.append(el('small', '', '2주째 그대로'));
+  const icons = el('span', 'icons');
+  icons.append(star, clock);
+  if (!t.done && q <= 2) {
+    const tg = el('button', 'ico' + (t.frog ? ' on' : ''), '🎯');
+    tg.type = 'button'; tg.ariaLabel = '1순위로 지정';
+    tg.onclick = () => { const on = !t.frog; todos.forEach(x => x.frog = false); t.frog = on; saveT(); render(); };
+    icons.append(tg);
+  }
+  row.append(ck, tx, icons);
+  return row;
+}
+function renderTodos() {
+  const open = todos.filter(t => !t.done), done = todos.filter(t => t.done), out = [];
+  const top = open.find(t => t.frog && quad(t) <= 2), hi = open.some(t => quad(t) <= 2);
+  if (top) { const c = el('div', 'top'); c.append(el('span', 'lbl', '🎯 1순위 · 이것부터 끝내기'), taskRow(top)); out.push(c); }
+  else if (hi) out.push(el('p', 'hint', '① ② 중 하나에 🎯를 누르면 맨 위로 올라와요'));
+  const grid = el('div', 'matrix');
+  grid.append(el('span'), el('span', 'ax', '⏰ 급함'), el('span', 'ax', '안 급함'));
+  for (const q of [1, 2, 3, 4]) {
+    if (q % 2) grid.append(el('span', 'ay', q === 1 ? '★중요' : '안중요'));
+    const items = open.filter(t => t !== top && quad(t) === q).sort(byDue), sec = el('section', 'quad q' + q), head = el('div', 'qhead');
+    head.append(el('b', '', QUADS[q][0]), el('span', 'cnt num', items.length || ''));
+    sec.append(head, ...items.map(t => taskRow(t, q >= 3 && hi))); // ③④ dimmed while ①② remain
+    if (!items.length) sec.append(el('p', 'qempty', QUADS[q][1]));
+    const stale = items.filter(t => isStale(t));
+    if (stale.length) {
+      const b = el('button', '', `오래된 ${stale.length}개 지우기`); // ④ only
+      b.type = 'button'; b.onclick = () => { if (confirm(`2주 넘게 그대로인 ${stale.length}개를 지울까요?`)) { todos = todos.filter(t => !stale.includes(t)); saveT(); render(); } };
+      sec.append(b);
+    }
+    grid.append(sec);
+  }
+  out.push(grid);
+  if (done.length) {
+    const d = el('details', 'donebox'), clr = el('button', '', '완료 항목 지우기');
+    d.open = doneOpen; d.ontoggle = () => doneOpen = d.open;
+    clr.type = 'button'; clr.onclick = () => { todos = open; saveT(); render(); };
+    d.append(el('summary', '', `완료 ${done.length}`), ...done.map(t => taskRow(t)), clr);
+    out.push(d);
+  }
+  tList.replaceChildren(...out);
+}
+function openTask(t) { tEditing = t; eText.value = t.text; eDue.value = t.due || ''; tDlg.returnValue = ''; tDlg.showModal(); }
+tDlg.onclose = () => {
+  const t = tEditing, v = tDlg.returnValue;
+  if (v === 'ok') { t.text = eText.value.trim() || t.text; t.due = eDue.value; touch(t); }
+  else if (v === 'del' && confirm(`"${t.text}" 삭제?`)) todos.splice(todos.indexOf(t), 1);
+  else return;
+  saveT(); render();
+};
+tForm.onsubmit = e => {
+  e.preventDefault();
+  todos.push({ text: tText.value.trim(), imp: tImp.checked, urg: tUrg.checked, due: tDue.value, done: false, created: ymd(new Date()) });
+  tText.value = tDue.value = ''; tImp.checked = tUrg.checked = false; saveT(); render();
+};
+
+function cell(h, d, text = '') {
+  const v = h.days[ymd(d)], b = el('button', 'cell', v === 'skip' && !text ? '–' : text);
+  b.type = 'button';
+  if (isDone(v)) b.classList.add('on'); else if (v) b.classList.add('skip');
+  if (+d === +today0()) b.classList.add('today');
+  b.disabled = d > today0();
+  b.ariaLabel = `${h.name} ${dlabel(d)} ${isDone(v) ? '완료' : v ? '건너뜀' : '안 함'}`;
+  b.onclick = () => toggle(h, d);
+  return b;
+}
+const weekCount = (h, d) => [0,1,2,3,4,5,6].filter(i => isDone(h.days[ymd(addDays(monday(d), i))])).length;
+
+function dayView() {
+  const d = addDays(today0(), -off), k = ymd(d), now = hm(new Date());
+  label.textContent = off ? dlabel(d) : '오늘';
+  const hs = ordered(habits), cards = hs.map(h => {
+    const v = h.days[k], s = stats(h), goal = goalOf(h);
+    const late = !off && !v && h.time && h.time < now;
+    // never miss twice: daily habit, missed yesterday, has history before that
+    const y = ymd(addDays(d, -1)), missedY = !off && !v && !s.weekly && !h.days[y] && Object.keys(h.days).some(x => x < y);
+    const card = holdToEdit(el('button', 'todo' + (isDone(v) ? ' on' : v ? ' skip' : '') + (late || missedY ? ' late' : '')), h);
+    const what = el('span', 'what');
+    what.append(el('b', '', h.name));
+    const info = [
+      h.time && `${h.time}${late ? ' 지남' : ''}`,
+      s.weekly && `이번 주 ${weekCount(h, d)}/${goal}`,
+      isDone(v) && typeof v === 'string' && `${v} 완료`,
+      v === 'skip' && '건너뜀',
+      missedY && '어제 놓침 · 오늘은 꼭',
+    ].filter(Boolean).join(' · ');
+    if (info) what.append(el('small', 'num', info));
+    const st = el('span', 'streak num');
+    st.innerHTML = `🔥${s.cur}${s.weekly ? '주' : ''}<small>최고 ${s.best} · ${Math.round(s.score * 100)}%</small>`;
+    card.append(el('span', 'check'), what, st);
+    card.onclick = () => card.lp ? (card.lp = false) : toggle(h, d);
+    return card;
+  });
+  if (hs.every(h => slotOf(h) === 'any')) return cards;
+  const out = []; // routine header before each slot group
+  hs.forEach((h, i) => {
+    const sl = slotOf(h);
+    if (i === 0 || sl !== slotOf(hs[i - 1])) {
+      const g = hs.filter(x => slotOf(x) === sl), hd = el('div', 'slot', SLOTS[sl]);
+      hd.append(el('small', 'num', `${g.filter(x => isDone(x.days[k])).length}/${g.length}`));
+      out.push(hd);
+    }
+    out.push(cards[i]);
+  });
+  return out;
+}
+
+function weekView() {
+  const start = addDays(monday(today0()), -7 * off), days = [0,1,2,3,4,5,6].map(i => addDays(start, i));
+  label.textContent = `${md(days[0])} – ${md(days[6])}`;
+  const box = el('div', 'wk'), head = el('div', 'wrow whead');
+  head.append(el('span'), ...days.map(d => {
+    const s = el('span', +d === +today0() ? 'today' : d.getDay() === 0 ? 'sun' : '');
+    s.innerHTML = `${WD[d.getDay()]}<br><span class="num">${d.getDate()}</span>`; return s;
+  }), el('span', '', '횟수'));
+  box.append(head, ...ordered(habits).map(h => {
+    const row = el('div', 'wrow'), c = weekCount(h, start), goal = goalOf(h);
+    row.append(holdToEdit(nameEl(h), h), ...days.map(d => cell(h, d)),
+               el('span', 'cnt num' + (c >= goal ? ' met' : ''), goal < 7 ? `${c}/${goal}` : c));
+    return row;
+  }));
+  return [box];
+}
+
+function monthView() {
+  const t = today0(), first = new Date(t.getFullYear(), t.getMonth() - off, 1);
+  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const days = Array.from({ length: n }, (_, i) => addDays(first, i));
+  const elapsed = days.filter(d => d <= t).length; // rate over days so far, not whole month
+  label.textContent = `${first.getFullYear()}년 ${first.getMonth() + 1}월`;
+  return ordered(habits).map(h => {
+    const box = el('div', 'mcard'), title = el('div', 'mtitle'), grid = el('div', 'mgrid'), rate = el('span', 'rate');
+    const c = days.filter(d => isDone(h.days[ymd(d)])).length, goal = goalOf(h);
+    rate.innerHTML = goal < 7 ? `<b class="num">${c}회</b> · 주 ${goal}회 목표`
+      : `<span class="num">${c}/${elapsed}</span> · <b class="num">${elapsed ? Math.round(c / elapsed * 100) : 0}%</b>`;
+    title.append(holdToEdit(nameEl(h), h), rate);
+    grid.append(...'월화수목금토일'.split('').map(w => el('span', 'dow' + (w === '일' ? ' sun' : ''), w)),
+                ...Array.from({ length: (first.getDay() + 6) % 7 }, () => el('span')),
+                ...days.map(d => cell(h, d, d.getDate())));
+    box.append(title, grid);
+    return box;
+  });
+}
+
+function render() {
+  for (const b of tabs.children) b.ariaSelected = b.dataset.v === view;
+  next.disabled = off === 0;
+  nowBtn.hidden = off === 0;
+  const hv = view === 'todo' ? 'day' : view; // wide screens hide the 할 일 tab and still need a habit view
+  nowBtn.textContent = '↺ ' + { day: '오늘', week: '이번 주', month: '이번 달' }[hv];
+  document.body.classList.toggle('todo-mode', view === 'todo');
+  const k = ymd(new Date()), done = habits.filter(h => isDone(h.days[k])).length, left = todos.filter(t => !t.done).length;
+  asof.textContent = dlabel(new Date()) + (habits.length ? ` · 습관 ${done}/${habits.length}` : '') + (left ? ` · 할 일 ${left}` : '');
+  list.replaceChildren(...(habits.length ? { day: dayView, week: weekView, month: monthView }[hv]()
+    : [el('p', 'empty', '오른쪽 위 + 추가로 첫 습관을 만들어 보세요')]));
+  renderTodos();
+}
+
+tabs.onclick = e => { if (e.target.dataset.v) { view = e.target.dataset.v; off = 0; render(); } };
+prev.onclick = () => { off++; render(); };
+next.onclick = () => { off = Math.max(0, off - 1); render(); };
+nowBtn.onclick = () => { off = 0; render(); };
+document.onvisibilitychange = () => !document.hidden && render(); // day rolls over when reopened
+setInterval(render, 60000); // keep "지남" fresh while open
+
+exp.onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ habits, todos })], { type: 'application/json' }));
+  a.download = `habits-${ymd(new Date())}.json`; a.click();
+};
+imp.onchange = async () => {
+  try {
+    const data = JSON.parse(await imp.files[0].text()), old = Array.isArray(data); // old backups = habits array only
+    const hs = old ? data : data.habits, ts = old ? todos : data.todos || [];
+    if (!Array.isArray(hs) || !hs.every(h => typeof h.name === 'string' && h.days && typeof h.days === 'object')) throw 0;
+    if (!Array.isArray(ts) || !ts.every(t => typeof t.text === 'string')) throw 0;
+    if (confirm('현재 데이터를 백업 파일로 덮어쓸까요?')) { habits = hs; todos = ts; save(); saveT(); render(); }
+  } catch { alert('백업 파일이 올바르지 않음'); }
+  imp.value = '';
+};
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.(); // ask Chrome not to evict data
+</script>
+</body>
+</html>
