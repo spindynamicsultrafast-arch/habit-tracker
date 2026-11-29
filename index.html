@@ -102,6 +102,9 @@ dialog .nav > button { background: var(--bg); box-shadow: none; }
 .wrow .cell.on::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--surface);
   -webkit-mask: var(--tick) center / 15px no-repeat; mask: var(--tick) center / 15px no-repeat; }
 .wrow .cell.skip::after { width: 22px; height: 22px; background: none; border: 1.5px dashed var(--muted); }
+/* numeric habit: the day's number in the habit colour instead of a tick */
+.wrow .cell.val { font: 700 0.72rem var(--font-num); letter-spacing: -0.03em; color: var(--hc); }
+.wrow .cell.val::before, .wrow .cell.val::after { content: none; }
 .cnt { text-align: right; font-size: 0.9rem; color: var(--muted); }
 
 /* habit detail: month calendar */
@@ -279,10 +282,21 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
     <option value="7">매일</option><option value="6">주 6회</option><option value="5">주 5회</option><option value="4">주 4회</option>
     <option value="3">주 3회</option><option value="2">주 2회</option><option value="1">주 1회</option>
   </select></label>
+  <label>숫자로 기록할 때만 — 단위 (예: kg, 점)<input id="dUnit" autocomplete="off" placeholder="비우면 체크만"></label>
   <div class="btns">
     <button value="ok" class="ok">저장</button>
     <button value="cancel" formnovalidate>취소</button>
     <button value="del" class="del" id="dDel" formnovalidate>삭제</button>
+  </div>
+</form></dialog>
+
+<dialog id="nDlg"><form method="dialog">
+  <h2 id="nTitle"></h2>
+  <label><span id="nLabel"></span><input id="nVal" type="number" step="any" inputmode="decimal" required></label>
+  <div class="btns">
+    <button value="ok" class="ok">저장</button>
+    <button value="cancel" formnovalidate>취소</button>
+    <button value="del" class="del" formnovalidate>지우기</button>
   </div>
 </form></dialog>
 
@@ -299,7 +313,7 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
 <dialog id="hDlg"><form method="dialog">
   <h2 id="hTitle"></h2>
   <div class="facts" id="hFacts"></div>
-  <h3>점수 추이</h3>
+  <h3 id="hTrend">점수 추이</h3>
   <svg id="hChart" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="점수 추이"></svg>
   <h3>달력</h3>
   <div class="nav">
@@ -428,12 +442,33 @@ let habits = load(), view = 'habit', off = 0; // off = how many weeks back
 
 // tap cycles: empty -> done -> skip -> empty. done stores check time when checked on the day itself
 function toggle(h, d) {
+  if (h.unit) return openNum(h, d);
   const k = ymd(d), v = h.days[k];
   if (!v) h.days[k] = k === ymd(new Date()) ? hm(new Date()) : 1;
   else if (isDone(v)) h.days[k] = 'skip';
   else delete h.days[k];
   save(); render();
 }
+
+// numeric habits (h.unit set): the number lives in h.vals, and the day also counts as done in h.days,
+// so streaks and score work unchanged and a value of 0 is still a record
+const fmt = n => String(+n.toFixed(1));
+const mean = xs => xs.length ? +(xs.reduce((a, b) => a + b) / xs.length).toFixed(1) : null;
+const avg7 = h => mean([0,1,2,3,4,5,6].map(i => h.vals?.[ymd(addDays(today0(), -i))]).filter(x => x != null));
+console.assert(mean([1, 2, 2]) === 1.7 && mean([0]) === 0 && mean([]) === null, 'mean: rounds to 1 decimal, keeps 0, null when empty');
+let nAt = null;
+function openNum(h, d) {
+  nAt = [h, ymd(d)];
+  nTitle.textContent = `${h.name} · ${dlabel(d)}`; nLabel.textContent = h.unit;
+  nVal.value = h.vals?.[nAt[1]] ?? ''; nDlg.returnValue = ''; nDlg.showModal();
+}
+nDlg.onclose = () => {
+  const [h, k] = nAt, v = nDlg.returnValue;
+  if (v === 'ok' && nVal.value !== '') { (h.vals ??= {})[k] = +nVal.value; if (!isDone(h.days[k])) h.days[k] = k === ymd(new Date()) ? hm(new Date()) : 1; }
+  else if (v === 'del') { delete h.vals?.[k]; delete h.days[k]; }
+  else return;
+  save(); render();
+};
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 // name cell: streak + planned time, or a nudge when today is slipping. tap opens the detail sheet
@@ -444,7 +479,7 @@ function nameEl(h) {
   const missedY = !off && !v && !s.weekly && !h.days[y] && Object.keys(h.days).some(x => x < y);
   const b = el('button', 'nm', h.name);
   b.type = 'button'; b.onclick = () => openDetail(h);
-  b.append(el('small', late || missedY ? 'bad' : '', missedY ? '어제 놓침' : late ? `${h.time} 지남` : [s.weekly ? `주 ${weekCount(h, today0())}/${goalOf(h)}` : `🔥${s.cur}`, h.time].filter(Boolean).join(' · ')));
+  b.append(el('small', late || missedY ? 'bad' : '', missedY ? '어제 놓침' : late ? `${h.time} 지남` : [h.unit && avg7(h) != null ? `평균 ${avg7(h)}${h.unit}` : s.weekly ? `주 ${weekCount(h, today0())}/${goalOf(h)}` : `🔥${s.cur}`, h.time].filter(Boolean).join(' · ')));
   return b;
 }
 
@@ -453,11 +488,11 @@ let editing = null;
 function openDlg(h) {
   editing = h;
   dTitle.textContent = h ? '습관 수정' : '새 습관';
-  dName.value = h?.name || ''; dTime.value = h?.time || ''; dGoal.value = h ? goalOf(h) : 7; dSlot.value = h ? slotOf(h) : 'any';
+  dName.value = h?.name || ''; dTime.value = h?.time || ''; dGoal.value = h ? goalOf(h) : 7; dSlot.value = h ? slotOf(h) : 'any'; dUnit.value = h?.unit || '';
   dDel.hidden = !h; dlg.returnValue = ''; dlg.showModal();
 }
 dlg.onclose = () => {
-  const h = editing, v = dlg.returnValue, name = dName.value.trim(), f = { name, time: dTime.value, goal: +dGoal.value, slot: dSlot.value };
+  const h = editing, v = dlg.returnValue, name = dName.value.trim(), f = { name, time: dTime.value, goal: +dGoal.value, slot: dSlot.value, unit: dUnit.value.trim() };
   if (v === 'ok' && name) { if (h) Object.assign(h, f); else habits.push({ ...f, days: {} }); }
   else if (v === 'del' && confirm(`"${h.name}" 삭제? 기록도 같이 지워짐`)) habits.splice(habits.indexOf(h), 1);
   else return;
@@ -625,12 +660,13 @@ gDlg.onclose = () => {
 console.assert(JSON.stringify([{ goals: [1] }, { goal: 2 }, {}].map(asGoals)) === '[[1],[2],[]]', 'asGoals: new, old single, none');
 
 function cell(h, d, text = '') {
-  const v = h.days[ymd(d)], b = el('button', 'cell', v === 'skip' && !text ? '–' : text);
+  const v = h.days[ymd(d)], n = h.vals?.[ymd(d)], shown = n != null && isDone(v) && !text; // calendar cells (text = date) keep the date
+  const b = el('button', 'cell' + (shown ? ' val' : ''), shown ? fmt(n) : v === 'skip' && !text ? '–' : text);
   b.type = 'button';
   if (isDone(v)) b.classList.add('on'); else if (v) b.classList.add('skip');
   if (+d === +today0()) b.classList.add('today');
   b.disabled = d > today0();
-  b.ariaLabel = `${h.name} ${dlabel(d)} ${isDone(v) ? '완료' : v ? '건너뜀' : '안 함'}`;
+  b.ariaLabel = `${h.name} ${dlabel(d)} ${n != null && isDone(v) ? fmt(n) + h.unit : isDone(v) ? '완료' : v ? '건너뜀' : '안 함'}`;
   b.onclick = () => toggle(h, d);
   return b;
 }
@@ -666,9 +702,13 @@ function renderDetail() {
   const s = stats(h), c = days.filter(d => isDone(h.days[ymd(d)])).length, u = s.weekly ? '주' : '일';
   const fact = (v, k) => { const e = el('span', '', k); e.prepend(el('b', 'num', v)); return e; };
   hTitle.textContent = h.name;
-  hFacts.replaceChildren(fact(`${Math.round(s.score * 100)}%`, '점수'), fact(`🔥${s.cur}${u}`, '연속'), fact(`${s.best}${u}`, '최고'),
-    fact(Object.values(h.days).filter(isDone).length, '총 횟수'));
-  const pts = s.series.slice(-90); // ponytail: one point per counted day, no date axis; add axis labels if the trend needs reading precisely
+  const xs = Object.keys(h.vals || {}).sort().slice(-90).map(k => h.vals[k]), lo = Math.min(...xs), hi = Math.max(...xs), a7 = avg7(h);
+  hFacts.replaceChildren(...(h.unit ? [fact(xs.length ? fmt(xs.at(-1)) + h.unit : '–', '최근'), fact(a7 != null ? a7 + h.unit : '–', '7일 평균')]
+    : [fact(`${Math.round(s.score * 100)}%`, '점수'), fact(`${s.best}${u}`, '최고')]),
+    fact(`🔥${s.cur}${u}`, '연속'), fact(Object.values(h.days).filter(isDone).length, '총 횟수'));
+  hTrend.textContent = !h.unit ? '점수 추이' : xs.length ? `${h.unit} 추이 · ${fmt(lo)} – ${fmt(hi)}` : `${h.unit} 추이`;
+  // ponytail: one point per record, no date axis; add axis labels if the trend needs reading precisely
+  const pts = h.unit ? xs.map(x => hi > lo ? (x - lo) / (hi - lo) : 0.5) : s.series.slice(-90);
   hChart.innerHTML = pts.length > 1 ? `<polyline points="${pts.map((v, i) => `${(i / (pts.length - 1) * 100).toFixed(1)},${(38 - v * 36).toFixed(1)}`).join(' ')}"/>` : '';
   const top = [...s.runs].sort((a, b) => b[2] - a[2]).slice(0, 5);
   hRuns.replaceChildren(...(top.length ? top.map(([a, b, n]) => {
