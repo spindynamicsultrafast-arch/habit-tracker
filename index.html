@@ -144,6 +144,8 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
 .tform { display: grid; gap: 6px; }
 .tform input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 0; box-shadow: var(--lift); border-radius: 12px; padding: 11px 14px; }
 .trow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* 중요 · 급함 · 마감 describe the task being typed, so they only show once there is text */
+.tform:has(#tText:placeholder-shown) > .trow:last-child { display: none; }
 .tog, .due { display: inline-flex; align-items: center; gap: 4px; border: 0; box-shadow: var(--lift); background: var(--surface); border-radius: 999px;
   padding: 6px 12px; color: var(--muted); cursor: pointer; white-space: nowrap; font-size: 0.95rem; position: relative; }
 .tog:has(input:checked) { background: var(--fg); color: var(--bg); box-shadow: none; font-weight: 600; }
@@ -185,7 +187,9 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
   -webkit-mask: var(--tick) center / 78% no-repeat; mask: var(--tick) center / 78% no-repeat; }
 .donebox summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
 .donebox[open] { display: grid; gap: 6px; }
-.grip { align-self: stretch; display: grid; place-items: center; padding: 0 5px; color: var(--muted); opacity: 0.6; cursor: grab; touch-action: none; font-size: 1rem; }
+/* drag handle: hit area runs the full height of the row and out to its right edge */
+.grip { align-self: stretch; display: grid; place-items: center; padding: 0 12px; margin: -8px -10px -8px -4px; color: var(--muted); opacity: 0.6; cursor: grab; touch-action: none; font-size: 1rem; }
+.quad .task .grip { padding: 0 10px; margin: -6px -2px -6px -4px; }
 .ghost { position: fixed; z-index: 9; pointer-events: none; opacity: 0.85; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 .quad.over { outline: 2.5px dashed var(--qc); outline-offset: -2px; }
 .q4.over { outline-color: var(--muted); }
