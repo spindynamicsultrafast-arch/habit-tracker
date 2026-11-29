@@ -84,6 +84,9 @@ dialog .nav > button { background: var(--bg); box-shadow: none; }
   background: var(--surface); box-shadow: var(--lift); border-radius: 14px; padding: 6px 10px 6px 12px; }
 .ring { width: 24px; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--hc, var(--good)) calc(var(--p) * 1%), var(--line) 0);
   -webkit-mask: radial-gradient(farthest-side, #0000 64%, #000 68%); mask: radial-gradient(farthest-side, #0000 64%, #000 68%); }
+/* the ring is the drag handle for reordering; padding widens the grab area without moving the ring */
+.hgrip { display: grid; padding: 10px 6px 10px 12px; margin: -10px -6px -10px -12px; cursor: grab; touch-action: none; }
+.wrow.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .whead { background: none; box-shadow: none; padding-block: 0; font-size: 0.75rem; font-weight: 500; color: var(--muted); text-align: center; line-height: 1.35; }
 .whead .today { color: var(--fg); font-weight: 700; }
 .sun { color: var(--warn); }
@@ -275,15 +278,12 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
     <button type="button" id="syncBtn">🔒 기기 동기화</button>
     <span class="hint" id="syncSt"></span>
   </div>
-  <p class="hint">칸을 누르면 완료 → 건너뜀 → 비움 · 건너뛴 날은 연속 기록을 안 끊음 · 좌우로 밀면 주 이동 · 동그라미는 점수 · 습관 이름을 누르면 추이·달력·수정</p>
+  <p class="hint">칸을 누르면 완료 → 건너뜀 → 비움 · 건너뛴 날은 연속 기록을 안 끊음 · 좌우로 밀면 주 이동 · 동그라미는 점수, 위아래로 끌면 순서 바꾸기 · 습관 이름을 누르면 추이·달력·수정</p>
 </div>
 
 <dialog id="dlg"><form method="dialog">
   <h2 id="dTitle"></h2>
   <label>이름<input id="dName" required autocomplete="off"></label>
-  <label>루틴<select id="dSlot">
-    <option value="am">🌅 아침</option><option value="pm">☀️ 낮</option><option value="eve">🌙 저녁</option><option value="any">언제든</option>
-  </select></label>
   <label>할 시간 (선택)<input type="time" id="dTime"></label>
   <label>빈도<select id="dGoal">
     <option value="7">매일</option><option value="6">주 6회</option><option value="5">주 5회</option><option value="4">주 4회</option>
@@ -446,6 +446,10 @@ const ordered = hs => [...hs].sort((a, b) => SK.indexOf(slotOf(a)) - SK.indexOf(
   eq(slotOf({ slot: 'eve', time: '07:00' }), 'eve', 'slotOf explicit wins'); }
 
 let habits = load(), view = 'habit', off = 0; // off = how many weeks back
+// habits are shown in list order (drag to change). data from before that was shown sorted by routine and time:
+// keep that order once, and pin each habit's colour (h.c) so reordering never recolours it
+function adopt() { if (habits.some(h => h.c == null)) { habits.forEach((h, i) => h.c ??= i); habits = ordered(habits); } }
+adopt();
 
 // tap cycles: empty -> done -> skip -> empty. done stores check time when checked on the day itself
 function toggle(h, d) {
@@ -495,18 +499,17 @@ let editing = null;
 function openDlg(h) {
   editing = h;
   dTitle.textContent = h ? '습관 수정' : '새 습관';
-  dName.value = h?.name || ''; dTime.value = h?.time || ''; dGoal.value = h ? goalOf(h) : 7; dSlot.value = h ? slotOf(h) : 'any'; dUnit.value = h?.unit || '';
+  dName.value = h?.name || ''; dTime.value = h?.time || ''; dGoal.value = h ? goalOf(h) : 7; dUnit.value = h?.unit || '';
   dDel.hidden = !h; dlg.returnValue = ''; dlg.showModal();
 }
 dlg.onclose = () => {
-  const h = editing, v = dlg.returnValue, name = dName.value.trim(), f = { name, time: dTime.value, goal: +dGoal.value, slot: dSlot.value, unit: dUnit.value.trim() };
-  if (v === 'ok' && name) { if (h) Object.assign(h, f); else habits.push({ ...f, days: {} }); }
+  const h = editing, v = dlg.returnValue, name = dName.value.trim(), f = { name, time: dTime.value, goal: +dGoal.value, unit: dUnit.value.trim() };
+  if (v === 'ok' && name) { if (h) Object.assign(h, f); else habits.push({ ...f, days: {}, c: Math.max(-1, ...habits.map(x => x.c)) + 1 }); }
   else if (v === 'del' && confirm(`"${h.name}" 삭제? 기록도 같이 지워짐`)) habits.splice(habits.indexOf(h), 1);
   else return;
   save(); render();
 };
 addBtn.onclick = () => view === 'todo' ? tText.focus() : openDlg(null);
-dTime.onchange = () => { if (dTime.value) dSlot.value = slotOf({ time: dTime.value }); };
 
 // ---------- to-do: Eisenhower 2x2. 중요 = manual ★, 급함 = manual ⏰ or due within URGENT_DAYS ----------
 // t.frog marks the single 🎯 1순위 task (field name kept for old data)
@@ -688,13 +691,41 @@ function gridView() {
     const s = el('span', +d === +today0() ? 'today' : d.getDay() === 0 ? 'sun' : '');
     s.innerHTML = `${WD[d.getDay()]}<br><span class="num">${d.getDate()}</span>`; return s;
   }));
-  box.append(head, ...ordered(habits).map(h => {
+  box.append(head, ...habits.map(h => {
     const row = el('div', 'wrow'), ring = el('span', 'ring'), p = Math.round(stats(h).score * 100);
     ring.style.setProperty('--p', p); ring.title = `점수 ${p}%`; row.style.setProperty('--hc', hue(h));
-    row.append(ring, nameEl(h), ...days.map(d => cell(h, d)));
+    const g = reorderGrip(h, row); g.append(ring);
+    row.append(g, nameEl(h), ...days.map(d => cell(h, d)));
     return row;
   }));
   return [box, grass()];
+}
+// drag the ring up or down to move a habit (same pointer pattern as the to-do grip)
+function reorderGrip(h, row) {
+  const g = el('span', 'hgrip');
+  g.onpointerdown = e => {
+    e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId); // stopPropagation: not a week swipe
+    const r = row.getBoundingClientRect(), dy = e.clientY - r.top, ghost = row.cloneNode(true);
+    ghost.classList.add('ghost'); ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px';
+    const at = ev => ghost.style.top = ev.clientY - dy + 'px';
+    at(e); document.body.append(ghost);
+    let over = null;
+    g.onpointermove = ev => {
+      at(ev);
+      const o = document.elementFromPoint(r.left + r.width / 2, ev.clientY)?.closest('.wrow:not(.whead)');
+      if (o !== over) { over?.classList.remove('over'); (over = o)?.classList.add('over'); }
+    };
+    g.onpointerup = g.onpointercancel = ev => {
+      g.onpointermove = g.onpointerup = g.onpointercancel = null; ghost.remove(); over?.classList.remove('over');
+      if (over && ev.type === 'pointerup') moveHabit(h, [...over.parentNode.children].indexOf(over) - 1); // -1: header row
+    };
+  };
+  return g;
+}
+function moveHabit(h, to) {
+  const from = habits.indexOf(h);
+  if (to < 0 || to === from) return;
+  habits.splice(from, 1); habits.splice(to, 0, h); save(); render();
 }
 // everything so far in one block: one square per day over GRASS_WEEKS weeks, darker = more of that day's habits done
 const GRASS_WEEKS = 23;
@@ -715,7 +746,7 @@ function grass() {
 
 // detail sheet: the long view of one habit (what the monthly tab used to show for all of them)
 let detail = null, mOff = 0;
-const hue = h => `var(--h${habits.indexOf(h) % 5})`; // ponytail: colour follows list position, shifts if an earlier habit is deleted; store h.color if that annoys
+const hue = h => `var(--h${(h.c ?? habits.indexOf(h)) % 5})`;
 function openDetail(h) { detail = h; mOff = 0; hDlg.style.setProperty('--hc', hue(h)); hDlg.showModal(); renderDetail(); }
 function renderDetail() {
   const h = detail;
@@ -793,7 +824,7 @@ imp.onchange = async () => {
     const hs = old ? data : data.habits, ts = old ? todos : data.todos || [];
     if (!Array.isArray(hs) || !hs.every(h => typeof h.name === 'string' && h.days && typeof h.days === 'object')) throw 0;
     if (!Array.isArray(ts) || !ts.every(t => typeof t.text === 'string')) throw 0;
-    if (confirm('현재 데이터를 백업 파일로 덮어쓸까요?')) { habits = hs; todos = ts; if (!old) goals = asGoals(data); save(); saveT(); saveG(); render(); }
+    if (confirm('현재 데이터를 백업 파일로 덮어쓸까요?')) { habits = hs; adopt(); todos = ts; if (!old) goals = asGoals(data); save(); saveT(); saveG(); render(); }
   } catch { alert('백업 파일이 올바르지 않음'); }
   imp.value = '';
 };
@@ -842,7 +873,7 @@ async function pull() {
       // first connect on a device that already has data: ask which side wins
       const takeRemote = sync.fresh ? confirm('GitHub에 저장된 기록으로 이 기기를 맞출까요?\n취소하면 이 기기 기록으로 GitHub을 덮어써요.') : r.at > localAt();
       if (takeRemote) {
-        habits = r.habits; todos = r.todos; goals = asGoals(r); remoteAt = r.at;
+        habits = r.habits; adopt(); todos = r.todos; goals = asGoals(r); remoteAt = r.at;
         localStorage.setItem(KEY, JSON.stringify(habits)); localStorage.setItem(TKEY, JSON.stringify(todos)); localStorage.setItem(GKEY, JSON.stringify(goals)); localStorage.setItem('at', r.at);
         render();
       } else if (sync.fresh) remoteAt = -1;
