@@ -65,7 +65,7 @@ dialog .nav > button { background: var(--bg); box-shadow: none; }
 
 .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: var(--surface); font-weight: 700; font-size: 0.9rem; }
 
-/* main grid: score ring · name · recent days, newest first */
+/* main grid: score ring · name · Mon–Sun */
 .wk { display: grid; gap: 6px; }
 .wrow { display: grid; grid-template-columns: 24px minmax(4.5em, 1fr) repeat(7, minmax(0, 36px)); gap: 2px; align-items: center;
   background: var(--surface); box-shadow: var(--lift); border-radius: 14px; padding: 6px 10px 6px 12px; }
@@ -395,7 +395,7 @@ const ordered = hs => [...hs].sort((a, b) => SK.indexOf(slotOf(a)) - SK.indexOf(
   eq(['11:59', '12:00', '17:59', '18:00', ''].map(time => slotOf({ time })), ['am', 'pm', 'pm', 'eve', 'any'], 'slotOf from time');
   eq(slotOf({ slot: 'eve', time: '07:00' }), 'eve', 'slotOf explicit wins'); }
 
-let habits = load(), view = 'habit', off = 0; // off = how many 7-day pages back
+let habits = load(), view = 'habit', off = 0; // off = how many weeks back
 
 // tap cycles: empty -> done -> skip -> empty. done stores check time when checked on the day itself
 function toggle(h, d) {
@@ -574,10 +574,10 @@ function cell(h, d, text = '') {
 }
 const weekCount = (h, d) => [0,1,2,3,4,5,6].filter(i => isDone(h.days[ymd(addDays(monday(d), i))])).length;
 
-// main grid, Loop style: the last 7 days with today next to the name
+// main grid: one Mon–Sun week, so it fills up left to right and matches how weekly goals are counted
 function gridView() {
-  const days = [0,1,2,3,4,5,6].map(i => addDays(today0(), -7 * off - i));
-  label.textContent = off ? `${md(days[6])} – ${md(days[0])}` : '최근 7일';
+  const start = addDays(monday(today0()), -7 * off), days = [0,1,2,3,4,5,6].map(i => addDays(start, i));
+  label.textContent = off ? `${md(days[0])} – ${md(days[6])}` : '이번 주';
   const box = el('div', 'wk'), head = el('div', 'wrow whead');
   head.append(el('span'), el('span'), ...days.map(d => {
     const s = el('span', +d === +today0() ? 'today' : d.getDay() === 0 ? 'sun' : '');
@@ -629,7 +629,7 @@ function render() {
   for (const b of tabs.children) b.ariaSelected = b.dataset.v === view;
   next.disabled = off === 0;
   nowBtn.hidden = off === 0;
-  nowBtn.textContent = '↺ 최근';
+  nowBtn.textContent = '↺ 이번 주';
   document.body.classList.toggle('todo-mode', view === 'todo');
   const k = ymd(new Date()), done = habits.filter(h => isDone(h.days[k])).length, left = todos.filter(t => !t.done).length;
   asof.textContent = dlabel(new Date()) + (habits.length ? ` · 습관 ${done}/${habits.length}` : '') + (left ? ` · 할 일 ${left}` : '');
