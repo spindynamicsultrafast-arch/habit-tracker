@@ -96,11 +96,12 @@ header > div { flex: 1; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
 
 /* add/edit: centered dialog, bottom sheet on phones */
-dialog { background: var(--surface); color: var(--fg); border: 1.5px solid var(--fg); border-radius: 14px; padding: 16px; width: min(380px, 90vw); }
+dialog { box-sizing: border-box; background: var(--surface); color: var(--fg); border: 1.5px solid var(--fg); border-radius: 14px; padding: 16px; width: min(380px, 90vw); }
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 dialog form { display: grid; gap: 12px; }
 dialog label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
-dialog input, dialog select { font: inherit; font-size: 1.05rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+dialog textarea { resize: vertical; min-height: 5.5em; }
+dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .cell.skip, .todo.skip .check { background: none; border: 1.5px dashed var(--muted); }
 .todo.skip .check::after { content: '–'; color: var(--muted); }
 .todo.skip .what b { color: var(--muted); }
@@ -130,14 +131,15 @@ dialog input, dialog select { font: inherit; font-size: 1.05rem; color: var(--fg
 
 /* to-do: Eisenhower 2x2, stacked when narrow (container query: side pane is narrow even on wide screens) */
 .tform { display: grid; gap: 6px; }
-.tform input[type=text] { min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.tform input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .trow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tog, .due { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
-  padding: 6px 10px; color: var(--muted); cursor: pointer; white-space: nowrap; font-size: 0.95rem; }
+  padding: 6px 10px; color: var(--muted); cursor: pointer; white-space: nowrap; font-size: 0.95rem; position: relative; }
 .tog:has(input:checked) { color: var(--fg); border-color: var(--fg); font-weight: 700; }
-.tog input { display: none; }
+.tog:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tog input { position: absolute; opacity: 0; pointer-events: none; }  /* hidden but still keyboard-focusable */
 .due input { font: inherit; color: var(--fg); background: none; border: 0; padding: 0; }
-.tform button { margin-left: auto; background: var(--fg); color: var(--bg); border: 1px solid var(--fg); border-radius: 8px; padding: 6px 14px; font-weight: 700; }
+.tform button { align-self: stretch; background: var(--fg); color: var(--bg); border: 1px solid var(--fg); border-radius: 8px; padding: 6px 14px; font-weight: 700; }
 .tlist { display: grid; gap: 12px; }
 /* matrix: columns = 급함 | 안 급함, rows = 중요 | 안 중요 */
 .matrix { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
@@ -156,27 +158,22 @@ dialog input, dialog select { font: inherit; font-size: 1.05rem; color: var(--fg
 .top .lbl { font-size: 0.85rem; color: var(--good); font-weight: 700; padding-left: 4px; }
 .task { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: var(--surface);
   border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; user-select: none; -webkit-touch-callout: none; }
-.task .tx { min-width: 0; overflow-wrap: anywhere; }
-.task .tx small { display: block; font-size: 0.8rem; color: var(--muted); }
+.task .tx { min-width: 0; overflow-wrap: anywhere; background: none; border: 0; padding: 0; text-align: left; }  /* tap = edit */
+.task .tx > span { display: block; }
+.task .tx small { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+.task .tx small.note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task .tx small.bad { color: var(--warn); font-weight: 600; }
 .task.imp .tx > span { font-weight: 700; }
-.task.later { opacity: 0.5; }
-.task .icons { display: flex; }
-.quad .task { grid-template-columns: auto minmax(0, 1fr); gap: 2px 6px; padding: 6px; font-size: 0.9rem; align-items: start; }
+.quad .task { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 6px 2px 6px 6px; font-size: 0.9rem; align-items: start; }
 .quad .task .check { width: 20px; height: 20px; font-size: 0.75rem; }
-.quad .task .icons { grid-column: 1 / -1; justify-content: flex-end; margin: -2px -2px -4px; }
-.quad .task .ico { font-size: 0.9rem; padding: 0 3px; }
 .quad > button { font-size: 0.8rem; padding: 2px 8px; }
 .task.done .tx > span { text-decoration: line-through; color: var(--muted); }
 .task .check { background: none; padding: 0; }
 .task.done .check { background: var(--good); border-color: var(--good); }
 .task.done .check::after { content: '✓'; }
-.ico { background: none; border: 0; padding: 2px 3px; font-size: 1.05rem; filter: grayscale(1); opacity: 0.3; }
-.ico.on { filter: none; opacity: 1; }
-.ico:disabled { cursor: default; }
 .donebox summary { color: var(--muted); cursor: pointer; padding: 4px 0; }
 .donebox[open] { display: grid; gap: 6px; }
-.grip { margin-right: auto; padding: 0 6px; color: var(--muted); cursor: grab; touch-action: none; font-size: 1rem; }
+.grip { align-self: stretch; display: grid; place-items: center; padding: 0 5px; color: var(--muted); opacity: 0.6; cursor: grab; touch-action: none; font-size: 1rem; }
 .ghost { position: fixed; z-index: 9; pointer-events: none; opacity: 0.85; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 .quad.over { outline: 2.5px dashed var(--qc); outline-offset: -2px; }
 .q4.over { outline-color: var(--muted); }
@@ -225,16 +222,18 @@ body.edit-mode #editBtn { background: var(--accent); color: var(--surface); bord
   <aside class="pane" id="todoPane">
     <h2>할 일</h2>
     <form class="tform" id="tForm">
-      <input type="text" id="tText" placeholder="할 일 추가" required autocomplete="off">
+      <div class="trow">
+        <input type="text" id="tText" placeholder="할 일 · 메모 적고 Enter" required autocomplete="off" enterkeyhint="done">
+        <button>추가</button>
+      </div>
       <div class="trow">
         <label class="tog"><input type="checkbox" id="tImp">★ 중요</label>
         <label class="tog"><input type="checkbox" id="tUrg">⏰ 급함</label>
         <label class="due">마감<input type="date" id="tDue"></label>
-        <button>추가</button>
       </div>
     </form>
     <div class="tlist" id="tList"></div>
-    <p class="hint">⠿ 끌어서 칸 옮기기 · ★ 중요는 직접 · 급함은 ⏰ 또는 마감 2일 전부터 자동 · 🎯 1순위는 하나만 · 글자를 길게 누르면 수정</p>
+    <p class="hint">글자를 누르면 수정·메모 · ⠿ 끌어서 칸 옮기기 · 마감 2일 전부터 자동으로 급함</p>
   </aside>
   </div>
 
@@ -267,8 +266,14 @@ body.edit-mode #editBtn { background: var(--accent); color: var(--surface); bord
 </form></dialog>
 
 <dialog id="tDlg"><form method="dialog">
-  <h2>할 일 수정</h2>
+  <h2>할 일</h2>
   <label>내용<input id="eText" required autocomplete="off"></label>
+  <label>메모<textarea id="eNote" rows="4" placeholder="생각나는 대로 적기"></textarea></label>
+  <div class="trow">
+    <label class="tog"><input type="checkbox" id="eImp">★ 중요</label>
+    <label class="tog"><input type="checkbox" id="eUrg">⏰ 급함</label>
+    <label class="tog"><input type="checkbox" id="eFrog">🎯 1순위</label>
+  </div>
   <label>마감 (선택)<input type="date" id="eDue"></label>
   <div class="btns">
     <button value="ok" class="ok">저장</button>
@@ -431,30 +436,22 @@ const touch = t => t.touched = ymd(new Date());
   same([-1, 0, 1, 5].map(dueText), ['1일 지남', '오늘 마감', '내일 마감', 'D-5'], 'dueText');
   same([{ created: '2025-12-28' }, { created: '2025-12-27' }, { imp: 1, created: '2025-01-01' }].map(t => isStale(t, T)), [false, true, false], 'isStale: only ④, 14+ days'); }
 
-function taskRow(t, later) {
-  const n = t.due ? daysTo(t.due) : null, au = autoUrg(t), q = quad(t);
-  const row = el('div', 'task' + (t.imp ? ' imp' : '') + (t.done ? ' done' : '') + (later ? ' later' : ''));
-  const ck = el('button', 'check'), star = el('button', 'ico' + (t.imp ? ' on' : ''), '★'), clock = el('button', 'ico' + (t.urg || au ? ' on' : ''), '⏰');
-  ck.type = star.type = clock.type = 'button';
-  ck.ariaLabel = t.done ? '완료 취소' : '완료'; star.ariaLabel = '중요'; clock.ariaLabel = au ? '마감 임박이라 자동으로 급함' : '급함';
-  clock.disabled = au;
-  ck.onclick = () => { t.done = !t.done; if (t.done) t.frog = false; touch(t); saveT(); render(); };
-  star.onclick = () => { t.imp = !t.imp; if (!t.imp) t.frog = false; touch(t); saveT(); render(); };
-  clock.onclick = () => { t.urg = !t.urg; touch(t); saveT(); render(); };
-  const tx = hold(el('span', 'tx'), () => openTask(t));
+// row = check · text (tap opens the editor: memo, flags, due) · ⠿. the quadrant already says 중요/급함
+function taskRow(t) {
+  const n = t.due ? daysTo(t.due) : null;
+  const row = el('div', 'task' + (t.imp ? ' imp' : '') + (t.done ? ' done' : ''));
+  const ck = el('button', 'check'), tx = el('button', 'tx');
+  ck.type = tx.type = 'button';
+  ck.ariaLabel = t.done ? '완료 취소' : '완료';
+  ck.onclick = () => { t.done = !t.done; t.doneAt = t.done ? ymd(new Date()) : ''; if (t.done) t.frog = false; touch(t); saveT(); render(); };
+  tx.onclick = () => openTask(t);
   tx.append(el('span', '', t.text));
-  if (t.due && !t.done) tx.append(el('small', 'num' + (n <= 0 ? ' bad' : ''), dueText(n)));
+  if (t.note) tx.append(el('small', 'note', t.note));
+  if (t.due && !t.done) tx.append(el('small', n <= 0 ? 'bad' : '', dueText(n)));
+  if (t.done && t.doneAt) tx.append(el('small', '', md(new Date(t.doneAt + 'T00:00')) + ' 완료'));
   if (!t.done && isStale(t)) tx.append(el('small', '', '2주째 그대로'));
-  const icons = el('span', 'icons');
-  if (!t.done) icons.append(grip(t, row));
-  icons.append(star, clock);
-  if (!t.done && q <= 2) {
-    const tg = el('button', 'ico' + (t.frog ? ' on' : ''), '🎯');
-    tg.type = 'button'; tg.ariaLabel = '1순위로 지정';
-    tg.onclick = () => { const on = !t.frog; todos.forEach(x => x.frog = false); t.frog = on; saveT(); render(); };
-    icons.append(tg);
-  }
-  row.append(ck, tx, icons);
+  row.append(ck, tx);
+  if (!t.done) row.append(grip(t, row));
   return row;
 }
 // drag ⠿ onto another quadrant. pointer events = same code for mouse and touch (HTML5 DnD is flaky on Android)
@@ -490,10 +487,11 @@ function moveTo(t, q) {
   t.imp = q <= 2; t.urg = urg; t.frog = false; touch(t); saveT(); render();
 }
 function renderTodos() {
-  const open = todos.filter(t => !t.done), done = todos.filter(t => t.done), out = [];
+  const open = todos.filter(t => !t.done), out = [];
+  const done = todos.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')); // newest first
   const top = open.find(t => t.frog && quad(t) <= 2), hi = open.some(t => quad(t) <= 2);
   if (top) { const c = el('div', 'top'); c.append(el('span', 'lbl', '🎯 1순위 · 이것부터 끝내기'), taskRow(top)); out.push(c); }
-  else if (hi) out.push(el('p', 'hint', '① ② 중 하나에 🎯를 누르면 맨 위로 올라와요'));
+  else if (hi) out.push(el('p', 'hint', '①② 항목을 눌러 🎯 1순위로 정하면 맨 위로 올라와요'));
   const grid = el('div', 'matrix');
   grid.append(el('span'), el('span', 'ax', '⏰ 급함'), el('span', 'ax', '안 급함'));
   for (const q of [1, 2, 3, 4]) {
@@ -501,7 +499,7 @@ function renderTodos() {
     const items = open.filter(t => t !== top && quad(t) === q).sort(byDue), sec = el('section', 'quad q' + q), head = el('div', 'qhead');
     sec.dataset.q = q;
     head.append(el('b', '', QUADS[q][0]), el('span', 'cnt num', items.length || ''));
-    sec.append(head, ...items.map(t => taskRow(t, q >= 3 && hi))); // ③④ dimmed while ①② remain
+    sec.append(head, ...items.map(t => taskRow(t)));
     if (!items.length) sec.append(el('p', 'qempty', QUADS[q][1]));
     const stale = items.filter(t => isStale(t));
     if (stale.length) {
@@ -515,16 +513,25 @@ function renderTodos() {
   if (done.length) {
     const d = el('details', 'donebox'), clr = el('button', '', '완료 항목 지우기');
     d.open = doneOpen; d.ontoggle = () => doneOpen = d.open;
-    clr.type = 'button'; clr.onclick = () => { todos = open; saveT(); render(); };
+    clr.type = 'button'; clr.onclick = () => { if (confirm(`완료 기록 ${done.length}개를 지울까요?`)) { todos = open; saveT(); render(); } };
     d.append(el('summary', '', `완료 ${done.length}`), ...done.map(t => taskRow(t)), clr);
     out.push(d);
   }
   tList.replaceChildren(...out);
 }
-function openTask(t) { tEditing = t; eText.value = t.text; eDue.value = t.due || ''; tDlg.returnValue = ''; tDlg.showModal(); }
+function openTask(t) {
+  tEditing = t; eText.value = t.text; eNote.value = t.note || ''; eDue.value = t.due || '';
+  eImp.checked = !!t.imp; eUrg.checked = !!t.urg; eFrog.checked = !!t.frog;
+  tDlg.returnValue = ''; tDlg.showModal();
+}
 tDlg.onclose = () => {
   const t = tEditing, v = tDlg.returnValue;
-  if (v === 'ok') { t.text = eText.value.trim() || t.text; t.due = eDue.value; touch(t); }
+  if (v === 'ok') {
+    const top = eFrog.checked && !t.done; // 🎯 = single top task, and it implies 중요
+    if (top) todos.forEach(x => x.frog = false);
+    Object.assign(t, { text: eText.value.trim() || t.text, note: eNote.value.trim(), due: eDue.value, imp: eImp.checked || top, urg: eUrg.checked, frog: top });
+    touch(t);
+  }
   else if (v === 'del' && confirm(`"${t.text}" 삭제?`)) todos.splice(todos.indexOf(t), 1);
   else return;
   saveT(); render();
@@ -727,7 +734,11 @@ async function push() {
 syncBtn.onclick = () => { sTok.value = sync?.token || ''; sPass.value = sync?.pass || ''; sOff.hidden = !sync; sDlg.returnValue = ''; sDlg.showModal(); };
 sDlg.onclose = () => {
   const v = sDlg.returnValue;
-  if (v === 'ok') { sync = { token: sTok.value.trim(), pass: sPass.value, fresh: habits.length + todos.length > 0 }; pulled = false; saveSync(); pull(); }
+  if (v === 'ok') {
+    const has = habits.length + todos.length > 0;
+    if (!has) localStorage.removeItem('at'); // emptied-out device must not look newer and wipe the gist on connect
+    sync = { token: sTok.value.trim(), pass: sPass.value, fresh: has }; pulled = false; saveSync(); pull();
+  }
   else if (v === 'del') { sync = null; pulled = false; localStorage.removeItem(SKEY); syncMsg(''); }
 };
 
