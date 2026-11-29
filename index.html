@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
-<title>습관</title>
+<title>트래커</title>
 <style>
 /* tokens: same vocabulary as IPO share calendar.html */
 :root {
@@ -219,7 +219,7 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
 <body>
 <div class="wrap">
   <header>
-    <div><h1>습관</h1><p class="sub" id="asof"></p></div>
+    <div><h1 id="hdate"></h1><p class="sub" id="asof"></p></div>
     <button type="button" class="addbtn" id="addBtn">+ 추가</button>
   </header>
   <button type="button" class="goal" id="goalBtn"></button>
@@ -683,7 +683,8 @@ function render() {
   nowBtn.textContent = '↺ 이번 주';
   document.body.classList.toggle('todo-mode', view === 'todo');
   const k = ymd(new Date()), done = habits.filter(h => isDone(h.days[k])).length, left = todos.filter(t => !t.done).length;
-  asof.textContent = dlabel(new Date()) + (habits.length ? ` · 습관 ${done}/${habits.length}` : '') + (left ? ` · 할 일 ${left}` : '');
+  hdate.textContent = dlabel(new Date()); // the date is the page title
+  asof.textContent = [habits.length && `습관 ${done}/${habits.length}`, left && `할 일 ${left}`].filter(Boolean).join(' · ');
   list.replaceChildren(...(habits.length ? gridView() : [el('p', 'empty', '오른쪽 위 + 추가로 첫 습관을 만들어 보세요')]));
   renderGoal();
   renderTodos();

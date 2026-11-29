@@ -1,6 +1,6 @@
 {
-  "name": "습관",
-  "short_name": "습관",
+  "name": "트래커",
+  "short_name": "트래커",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#111111",
