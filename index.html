@@ -65,14 +65,14 @@ dialog .nav > button { background: var(--bg); box-shadow: none; }
 
 .list { display: grid; gap: 10px; touch-action: pan-y; }  /* sideways drags are ours: swipe = change week */
 
-/* goal: one line above everything, tap to edit */
-.goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; text-align: left;
-  background: var(--surface); border: 0; box-shadow: var(--lift); border-radius: 14px; padding: 10px 14px; }
-.goal > small { grid-column: 1; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
-.goal > b { grid-column: 1; font-size: 1.05rem; overflow-wrap: anywhere; }
-.goal > span { grid-column: 2; grid-row: 1 / span 2; text-align: right; white-space: nowrap; font-weight: 700; color: var(--accent); }
+/* goals: one compact line each above everything, tap to edit */
+.goals { display: grid; gap: 8px; }
+.goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left;
+  background: var(--surface); border: 0; box-shadow: var(--lift); border-radius: 14px; padding: 11px 14px; }
+.goal > b { overflow-wrap: anywhere; }
+.goal > span { white-space: nowrap; font-weight: 700; color: var(--accent); }
 .goal > span.bad { color: var(--warn); }
-.goal > span small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.goal.more { width: auto; justify-self: end; background: none; box-shadow: none; padding: 0 4px; font-size: 0.8rem; color: var(--muted); }
 .goal.none { display: block; background: none; box-shadow: none; border: 1px dashed var(--line); padding: 8px 14px; font-size: 0.9rem; color: var(--muted); }
 .empty { color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 16px; }
 
@@ -222,7 +222,7 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
     <div><h1 id="hdate"></h1><p class="sub" id="asof"></p></div>
     <button type="button" class="addbtn" id="addBtn">+ 추가</button>
   </header>
-  <button type="button" class="goal" id="goalBtn"></button>
+  <div class="goals" id="goalBox"></div>
 
   <div class="split">
   <section class="pane">
@@ -591,27 +591,38 @@ tForm.onsubmit = e => {
   tText.value = tDue.value = ''; tImp.checked = tUrg.checked = false; saveT(); render();
 };
 
-// ---------- goal: { text, due } | null. the habits are the progress, so this is just the why and the when ----------
-const GKEY = 'goal';
-let goal = JSON.parse(localStorage.getItem(GKEY) || 'null');
-const saveG = () => { localStorage.setItem(GKEY, JSON.stringify(goal)); dirty(); };
-function renderGoal() {
-  goalBtn.className = 'goal' + (goal ? '' : ' none');
-  if (!goal) return goalBtn.replaceChildren('+ 목표 적기');
-  const kids = [el('small', '', '목표'), el('b', '', goal.text)];
-  if (goal.due) {
-    const n = daysTo(goal.due), d = new Date(goal.due + 'T00:00'), when = el('span', 'num' + (n < 0 ? ' bad' : ''), n < 0 ? `D+${-n}` : n ? `D-${n}` : 'D-DAY');
-    when.append(el('small', '', `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`));
-    kids.push(when);
+// ---------- goals: up to MAXG of { text, due }. the habits are the progress, so a goal is just the why and the when ----------
+const GKEY = 'goals', MAXG = 3;
+let goals = JSON.parse(localStorage.getItem(GKEY) || 'null') || [JSON.parse(localStorage.getItem('goal') || 'null')].filter(Boolean); // 'goal' = old single-goal key
+let gEditing = -1;
+const asGoals = o => Array.isArray(o.goals) ? o.goals : o.goal ? [o.goal] : []; // backups and synced data written before there were several
+const saveG = () => { localStorage.setItem(GKEY, JSON.stringify(goals)); dirty(); };
+function renderGoals() {
+  const cards = goals.map((g, i) => {
+    const b = el('button', 'goal');
+    b.type = 'button'; b.onclick = () => openGoal(i);
+    b.append(el('b', '', g.text));
+    if (g.due) {
+      const n = daysTo(g.due), when = el('span', 'num' + (n < 0 ? ' bad' : ''), n < 0 ? `D+${-n}` : n ? `D-${n}` : 'D-DAY');
+      when.title = g.due; b.append(when);
+    }
+    return b;
+  });
+  if (goals.length < MAXG) {
+    const add = el('button', 'goal ' + (goals.length ? 'more' : 'none'), goals.length ? '+ 목표 추가' : '+ 목표 적기');
+    add.type = 'button'; add.onclick = () => openGoal(goals.length);
+    cards.push(add);
   }
-  goalBtn.replaceChildren(...kids);
+  goalBox.replaceChildren(...cards);
 }
-goalBtn.onclick = () => { gText.value = goal?.text || ''; gDue.value = goal?.due || ''; gDlg.returnValue = ''; gDlg.showModal(); };
+function openGoal(i) { gEditing = i; gText.value = goals[i]?.text || ''; gDue.value = goals[i]?.due || ''; gDlg.returnValue = ''; gDlg.showModal(); }
 gDlg.onclose = () => {
   if (gDlg.returnValue !== 'ok') return;
   const text = gText.value.trim();
-  goal = text ? { text, due: gDue.value } : null; saveG(); render();
+  if (text) goals[gEditing] = { text, due: gDue.value }; else goals.splice(gEditing, 1);
+  saveG(); render();
 };
+console.assert(JSON.stringify([{ goals: [1] }, { goal: 2 }, {}].map(asGoals)) === '[[1],[2],[]]', 'asGoals: new, old single, none');
 
 function cell(h, d, text = '') {
   const v = h.days[ymd(d)], b = el('button', 'cell', v === 'skip' && !text ? '–' : text);
@@ -686,7 +697,7 @@ function render() {
   hdate.textContent = dlabel(new Date()); // the date is the page title
   asof.textContent = [habits.length && `습관 ${done}/${habits.length}`, left && `할 일 ${left}`].filter(Boolean).join(' · ');
   list.replaceChildren(...(habits.length ? gridView() : [el('p', 'empty', '오른쪽 위 + 추가로 첫 습관을 만들어 보세요')]));
-  renderGoal();
+  renderGoals();
   renderTodos();
   renderDetail();
 }
@@ -710,7 +721,7 @@ setInterval(render, 60000); // keep "지남" fresh while open
 
 exp.onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ habits, todos, goal })], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ habits, todos, goals })], { type: 'application/json' }));
   a.download = `habits-${ymd(new Date())}.json`; a.click();
 };
 imp.onchange = async () => {
@@ -719,7 +730,7 @@ imp.onchange = async () => {
     const hs = old ? data : data.habits, ts = old ? todos : data.todos || [];
     if (!Array.isArray(hs) || !hs.every(h => typeof h.name === 'string' && h.days && typeof h.days === 'object')) throw 0;
     if (!Array.isArray(ts) || !ts.every(t => typeof t.text === 'string')) throw 0;
-    if (confirm('현재 데이터를 백업 파일로 덮어쓸까요?')) { habits = hs; todos = ts; if (!old) goal = data.goal || null; save(); saveT(); saveG(); render(); }
+    if (confirm('현재 데이터를 백업 파일로 덮어쓸까요?')) { habits = hs; todos = ts; if (!old) goals = asGoals(data); save(); saveT(); saveG(); render(); }
   } catch { alert('백업 파일이 올바르지 않음'); }
   imp.value = '';
 };
@@ -768,8 +779,8 @@ async function pull() {
       // first connect on a device that already has data: ask which side wins
       const takeRemote = sync.fresh ? confirm('GitHub에 저장된 기록으로 이 기기를 맞출까요?\n취소하면 이 기기 기록으로 GitHub을 덮어써요.') : r.at > localAt();
       if (takeRemote) {
-        habits = r.habits; todos = r.todos; goal = r.goal || null; remoteAt = r.at;
-        localStorage.setItem(KEY, JSON.stringify(habits)); localStorage.setItem(TKEY, JSON.stringify(todos)); localStorage.setItem(GKEY, JSON.stringify(goal)); localStorage.setItem('at', r.at);
+        habits = r.habits; todos = r.todos; goals = asGoals(r); remoteAt = r.at;
+        localStorage.setItem(KEY, JSON.stringify(habits)); localStorage.setItem(TKEY, JSON.stringify(todos)); localStorage.setItem(GKEY, JSON.stringify(goals)); localStorage.setItem('at', r.at);
         render();
       } else if (sync.fresh) remoteAt = -1;
     }
@@ -782,7 +793,7 @@ async function push() {
   try {
     syncMsg('저장 중…');
     if (!localAt()) localStorage.setItem('at', Date.now());
-    const files = { [FILE]: { content: await seal({ habits, todos, goal, at: localAt() }, sync.pass) } };
+    const files = { [FILE]: { content: await seal({ habits, todos, goals, at: localAt() }, sync.pass) } };
     if (sync.gist) await gh('/' + sync.gist, { method: 'PATCH', body: JSON.stringify({ files }) });
     else { sync.gist = (await gh('', { method: 'POST', body: JSON.stringify({ public: false, description: '습관 트래커 (암호화됨)', files }) })).id; saveSync(); }
     syncMsg('🔒 동기화됨 ' + hm(new Date()));
@@ -792,7 +803,7 @@ syncBtn.onclick = () => { sTok.value = sync?.token || ''; sPass.value = sync?.pa
 sDlg.onclose = () => {
   const v = sDlg.returnValue;
   if (v === 'ok') {
-    const has = habits.length + todos.length > 0 || !!goal;
+    const has = habits.length + todos.length > 0 || goals.length > 0;
     if (!has) localStorage.removeItem('at'); // emptied-out device must not look newer and wipe the gist on connect
     sync = { token: sTok.value.trim(), pass: sPass.value, fresh: has }; pulled = false; saveSync(); pull();
   }
