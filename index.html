@@ -842,7 +842,20 @@ split.onpointerup = e => {
 };
 next.onclick = () => { off = Math.max(0, off - 1); render(); };
 nowBtn.onclick = () => { off = 0; render(); };
-document.onvisibilitychange = () => { if (!document.hidden) { render(); pull(); } }; // day rolls over when reopened
+// phone (tabbed): on open, and on coming back after IDLE_MIN away, land on the likely tab.
+// morning with habits still open = 습관 (routine check), otherwise 할 일. a quick return keeps whatever tab was showing
+const AM_END = 9, IDLE_MIN = 30;
+const nextView = (hs, now) => { const k = ymd(now); return now.getHours() < AM_END && hs.some(h => !isDone(h.days[k]) && h.days[k] !== 'skip') ? 'habit' : 'todo'; };
+{ const d = new Date(2026, 0, 10, 8), pm = new Date(2026, 0, 10, 13), k = ymd(d);
+  console.assert(nextView([{ days: {} }], d) === 'habit' && nextView([{ days: { [k]: 'skip' } }, { days: { [k]: '07:00' } }], d) === 'todo'
+    && nextView([{ days: {} }], pm) === 'todo' && nextView([], d) === 'todo', 'nextView'); }
+const pickView = () => { if (tabbed.matches) { view = nextView(habits, new Date()); off = 0; } };
+let hiddenAt = 0;
+document.onvisibilitychange = () => { // day rolls over when reopened
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (Date.now() - hiddenAt > IDLE_MIN * 6e4) pickView();
+  render(); pull();
+};
 setInterval(render, 60000); // keep "지남" fresh while open
 
 exp.onclick = () => {
@@ -936,6 +949,7 @@ sDlg.onclose = () => {
   else if (v === 'del') { sync = null; pulled = false; localStorage.removeItem(SKEY); syncMsg(''); }
 };
 
+pickView();
 render();
 pull();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
