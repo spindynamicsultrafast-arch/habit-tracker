@@ -526,11 +526,21 @@ dlg.onclose = () => {
 addBtn.onclick = () => view === 'todo' ? tText.focus() : openDlg(null);
 
 // ---------- to-do: Eisenhower 2x2. 중요 = manual ★, 급함 = manual ⏰ or due within URGENT_DAYS ----------
-// t.frog marks the single 🎯 1순위 task (field name kept for old data)
+// t.frog marks the 🎯 1순위 tasks, up to MAXTOP, in array order (field name kept for old data)
+const MAXTOP = 3;
+// make t a top task next to ref (null = last). a 4th one pushes the bottom other one back into its quadrant
+function makeTop(t, ref = null, after = false) {
+  t.frog = t.imp = true; // 🎯 implies 중요
+  if (ref !== t) { todos.splice(todos.indexOf(t), 1); todos.splice(ref ? todos.indexOf(ref) + after : todos.length, 0, t); }
+  todos.filter(x => x.frog && !x.done && x !== t).slice(MAXTOP - 1).forEach(x => x.frog = false);
+}
 const TKEY = 'todos', URGENT_DAYS = 2, STALE_DAYS = 14;
 const QUADS = [, ['① 지금 하기', '중요 · 급함'], ['② 일정 잡기', '중요 · 안 급함'], ['③ 빨리 끝내기', '안 중요 · 급함'], ['④ 나중에', '둘 다 아님']];
 let todos = JSON.parse(localStorage.getItem(TKEY) || '[]'), doneOpen = false, tEditing = null;
 const saveT = () => { localStorage.setItem(TKEY, JSON.stringify(todos)); dirty(); };
+{ const a = { frog: 1, imp: 1 }, b = { frog: 1, imp: 1 }, c = { frog: 1, imp: 1 }, d = {}, keep = todos; todos = [a, b, c, d];
+  makeTop(d, a); console.assert(todos[0] === d && d.frog && d.imp && !c.frog && a.frog && b.frog, 'makeTop: insert before ref, 4th pushes the last out');
+  todos = keep; }
 const daysTo = (s, today = today0()) => Math.round((new Date(s + 'T00:00') - today) / 864e5);
 const autoUrg = (t, today = today0()) => !!t.due && daysTo(t.due, today) <= URGENT_DAYS; // overdue counts
 const quad = (t, today = today0()) => (t.imp ? 1 : 3) + (t.urg || autoUrg(t, today) ? 0 : 1);
@@ -583,7 +593,7 @@ function grip(t, row) {
     g.onpointermove = ev => {
       at(ev);
       const hit = document.elementFromPoint(ev.clientX, ev.clientY), z = hit?.closest('.frogzone'), q = z || hit?.closest('.quad');
-      let x = (!z && q && hit.closest('.task')) || null, a = false;
+      let x = (q && hit.closest('.task')) || null, a = false;
       if (x === row) x = null;
       else if (x) { const b = x.getBoundingClientRect(); a = ev.clientY > b.top + b.height / 2; }
       mark(q, x, a);
@@ -592,7 +602,7 @@ function grip(t, row) {
       g.onpointermove = g.onpointerup = g.onpointercancel = null; ghost.remove();
       const q = over, x = ref?.t, a = after; mark(null, null, false);
       if (!q || ev.type !== 'pointerup') return;
-      if (q.classList.contains('frogzone')) { if (!t.frog) { todos.forEach(y => y.frog = false); t.frog = t.imp = true; touch(t); saveT(); render(); } } // 🎯 implies 중요, like the editor
+      if (q.classList.contains('frogzone')) { if (x || !t.frog) { makeTop(t, x, a); touch(t); saveT(); render(); } }
       else moveTo(t, +q.dataset.q, x, a);
     };
   };
@@ -614,15 +624,15 @@ function moveTo(t, q, ref = null, after = false) {
 function renderTodos() {
   const open = todos.filter(t => !t.done), out = [];
   const done = todos.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')); // newest first
-  const top = open.find(t => t.frog && quad(t) <= 2), hi = open.some(t => quad(t) <= 2);
+  const tops = open.filter(t => t.frog && quad(t) <= 2).slice(0, MAXTOP), hi = open.some(t => quad(t) <= 2);
   // both are drop targets for ⠿: dropping a task here makes it the 🎯
-  if (top) { const c = el('div', 'top frogzone'); c.append(el('span', 'lbl', '🎯 1순위 · 이것부터 끝내기'), taskRow(top)); out.push(c); }
+  if (tops.length) { const c = el('div', 'top frogzone'); c.append(el('span', 'lbl', `🎯 1순위 · 위에서부터 끝내기${tops.length < MAXTOP ? ` (${MAXTOP}개까지)` : ''}`), ...tops.map(t => taskRow(t))); out.push(c); }
   else if (open.length) out.push(el('p', 'hint frogzone', hi ? '①② 항목을 여기로 끌어오거나 눌러서 🎯 1순위로 정하면 맨 위로 올라와요' : '⠿ 끌어다 놓으면 🎯 1순위'));
   const grid = el('div', 'matrix');
   grid.append(el('span'), el('span', 'ax', '⏰ 급함'), el('span', 'ax', '안 급함'));
   for (const q of [1, 2, 3, 4]) {
     if (q % 2) grid.append(el('span', 'ay', q === 1 ? '★중요' : '안중요'));
-    const items = open.filter(t => t !== top && quad(t) === q), sec = el('section', 'quad q' + q), head = el('div', 'qhead');
+    const items = open.filter(t => !tops.includes(t) && quad(t) === q), sec = el('section', 'quad q' + q), head = el('div', 'qhead');
     sec.dataset.q = q;
     head.append(el('b', '', QUADS[q][0]), el('small', '', QUADS[q][1]), el('span', 'cnt num', items.length || ''));
     sec.append(head, ...items.map(t => taskRow(t)));
@@ -653,9 +663,9 @@ function openTask(t) {
 tDlg.onclose = () => {
   const t = tEditing, v = tDlg.returnValue;
   if (v === 'ok') {
-    const top = eFrog.checked && !t.done; // 🎯 = single top task, and it implies 중요
-    if (top) todos.forEach(x => x.frog = false);
+    const top = eFrog.checked && !t.done, was = t.frog; // 🎯 implies 중요
     Object.assign(t, { text: eText.value.trim() || t.text, note: eNote.value.trim(), due: eDue.value, imp: eImp.checked || top, urg: eUrg.checked, frog: top });
+    if (top && !was) makeTop(t); // joins at the bottom of the 🎯 box
     touch(t);
   }
   else if (v === 'del' && confirm(`"${t.text}" 삭제?`)) todos.splice(todos.indexOf(t), 1);
