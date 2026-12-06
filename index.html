@@ -219,6 +219,7 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
 .ghost { position: fixed; z-index: 9; pointer-events: none; opacity: 0.85; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); }
 .quad.over { outline: 2.5px dashed var(--qc); outline-offset: -2px; }
 .q4.over { outline-color: var(--muted); }
+.frogzone.over { outline: 2.5px dashed var(--good); outline-offset: 2px; border-radius: 12px; }
 /* insertion line where the dragged task will land */
 .task.ins-b { box-shadow: var(--lift), 0 -3px 0 var(--qc, var(--fg)); }
 .task.ins-a { box-shadow: var(--lift), 0 3px 0 var(--qc, var(--fg)); }
@@ -581,8 +582,8 @@ function grip(t, row) {
     };
     g.onpointermove = ev => {
       at(ev);
-      const hit = document.elementFromPoint(ev.clientX, ev.clientY), q = hit?.closest('.quad');
-      let x = q && hit.closest('.task'), a = false;
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY), z = hit?.closest('.frogzone'), q = z || hit?.closest('.quad');
+      let x = (!z && q && hit.closest('.task')) || null, a = false;
       if (x === row) x = null;
       else if (x) { const b = x.getBoundingClientRect(); a = ev.clientY > b.top + b.height / 2; }
       mark(q, x, a);
@@ -590,7 +591,9 @@ function grip(t, row) {
     g.onpointerup = g.onpointercancel = ev => {
       g.onpointermove = g.onpointerup = g.onpointercancel = null; ghost.remove();
       const q = over, x = ref?.t, a = after; mark(null, null, false);
-      if (q && ev.type === 'pointerup') moveTo(t, +q.dataset.q, x, a);
+      if (!q || ev.type !== 'pointerup') return;
+      if (q.classList.contains('frogzone')) { if (!t.frog) { todos.forEach(y => y.frog = false); t.frog = t.imp = true; touch(t); saveT(); render(); } } // 🎯 implies 중요, like the editor
+      else moveTo(t, +q.dataset.q, x, a);
     };
   };
   return g;
@@ -612,8 +615,9 @@ function renderTodos() {
   const open = todos.filter(t => !t.done), out = [];
   const done = todos.filter(t => t.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')); // newest first
   const top = open.find(t => t.frog && quad(t) <= 2), hi = open.some(t => quad(t) <= 2);
-  if (top) { const c = el('div', 'top'); c.append(el('span', 'lbl', '🎯 1순위 · 이것부터 끝내기'), taskRow(top)); out.push(c); }
-  else if (hi) out.push(el('p', 'hint', '①② 항목을 눌러 🎯 1순위로 정하면 맨 위로 올라와요'));
+  // both are drop targets for ⠿: dropping a task here makes it the 🎯
+  if (top) { const c = el('div', 'top frogzone'); c.append(el('span', 'lbl', '🎯 1순위 · 이것부터 끝내기'), taskRow(top)); out.push(c); }
+  else if (open.length) out.push(el('p', 'hint frogzone', hi ? '①② 항목을 여기로 끌어오거나 눌러서 🎯 1순위로 정하면 맨 위로 올라와요' : '⠿ 끌어다 놓으면 🎯 1순위'));
   const grid = el('div', 'matrix');
   grid.append(el('span'), el('span', 'ax', '⏰ 급함'), el('span', 'ax', '안 급함'));
   for (const q of [1, 2, 3, 4]) {
