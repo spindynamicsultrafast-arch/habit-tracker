@@ -203,6 +203,9 @@ dialog input, dialog select, dialog textarea { font: inherit; font-size: 1.05rem
 .task .tx small.note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task .tx small.bad { color: var(--warn); font-weight: 600; }
 .task.imp .tx > span { font-weight: 700; }
+.setdue { grid-column: 2; justify-self: start; position: relative; font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--qc, var(--muted)); color: var(--qc, var(--muted)); cursor: pointer; }
+.setdue input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.setdue:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .quad .task { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 6px 2px 6px 6px; font-size: 0.9rem; align-items: start; }
 .quad .task .check { width: 20px; height: 20px; }
 .quad > button { font-size: 0.8rem; padding: 2px 8px; }
@@ -573,6 +576,14 @@ function taskRow(t) {
   if (!t.done && isStale(t)) tx.append(el('small', '', '2주째 그대로'));
   row.append(ck, tx);
   if (!t.done) row.append(grip(t, row));
+  // ② without a date never gets pulled forward: a due date is what promotes it to ① (autoUrg)
+  if (!t.done && !t.due && !t.frog && quad(t) === 2) {
+    const chip = el('label', 'setdue', '📅 날짜 잡기'), d = el('input');
+    d.type = 'date'; d.min = ymd(new Date()); d.ariaLabel = '마감 날짜 잡기';
+    d.onclick = () => { try { d.showPicker(); } catch {} }; // desktop opens the picker only from its icon
+    d.onchange = () => { if (d.value < d.min) return; t.due = d.value; touch(t); saveT(); render(); }; // also skips half-typed years
+    chip.append(d); row.append(chip);
+  }
   return row;
 }
 // drag ⠿ onto another quadrant, or above/below another task to reorder. pointer events = same code for mouse and touch (HTML5 DnD is flaky on Android)
